@@ -306,3 +306,105 @@ def test_timeline_refuses_to_overwrite_input(tmp_path: Path) -> None:
     source.write_text('{"events": []}', encoding="utf-8")
     with pytest.raises(ValueError, match="must differ"):
         write_timeline(source, source)
+
+
+
+def test_conflict_review_pairs_different_statements_under_same_topic(tmp_path: Path) -> None:
+    from opentrace_evidence.conflicts import review_conflicts
+
+    source = tmp_path / "records.json"
+    source.write_text(json.dumps({"records": [
+        {
+            "record_id": "R1",
+            "topic": "notice",
+            "statement": "The letter was mailed on Monday.",
+            "classification": "source_statement",
+            "source_file": "mail-log.txt",
+            "source_ref": "line:8",
+        },
+        {
+            "record_id": "R2",
+            "topic": "notice",
+            "statement": "The recipient says no letter arrived.",
+            "classification": "allegation",
+            "source_file": "declaration.docx",
+            "source_ref": "paragraph:4",
+        },
+        {
+            "record_id": "R3",
+            "topic": "notice",
+            "statement": "The letter was mailed on Monday.",
+            "classification": "source_statement",
+            "source_file": "second-copy.txt",
+            "source_ref": "line:2",
+        },
+        {
+            "record_id": "R4",
+            "topic": "school",
+            "statement": "The student attended on Tuesday.",
+            "classification": "source_statement",
+            "source_file": "attendance.csv",
+            "source_ref": "line:5",
+        },
+    ]}), encoding="utf-8")
+
+    result = review_conflicts(source)
+    assert result["candidate_count"] == 2
+    assert all(item["topic"] == "notice" for item in result["candidates"])
+    assert all(item["review_status"] == "human_review_required" for item in result["candidates"])
+    assert all("not a finding of contradiction" in item["review_note"] for item in result["candidates"])
+    assert result["candidates"][0]["record_a"]["source_ref"] == "line:8"
+
+
+def test_conflict_review_validates_required_fields_and_unique_ids(tmp_path: Path) -> None:
+    from opentrace_evidence.conflicts import review_conflicts
+
+    source = tmp_path / "records.json"
+    base = {
+        "record_id": "R1",
+        "topic": "topic",
+        "statement": "A statement",
+        "classification": "unknown",
+        "source_file": "source.txt",
+        "source_ref": "line:1",
+    }
+    source.write_text(json.dumps({"records": [base, base]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate record_id"):
+        review_conflicts(source)
+
+    missing = {key: value for key, value in base.items() if key != "source_ref"}
+    source.write_text(json.dumps({"records": [missing]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="source_ref"):
+        review_conflicts(source)
+
+
+def test_cli_review_conflicts_writes_report(tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "records.json"
+    output = tmp_path / "review.json"
+    base = {
+        "topic": "timeline",
+        "classification": "unknown",
+        "source_file": "record.txt",
+        "source_ref": "line:1",
+    }
+    source.write_text(json.dumps({"records": [
+        {**base, "record_id": "A", "statement": "Entry A"},
+        {**base, "record_id": "B", "statement": "Entry B"},
+    ]}), encoding="utf-8")
+    monkeypatch.setattr(
+        "sys.argv",
+        ["opentrace-evidence", "review-conflicts", str(source), "--output", str(output)],
+    )
+    assert main() == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["candidate_count"] == 1
+    assert report["candidates"][0]["record_b"]["record_id"] == "B"
+
+
+def test_conflict_review_refuses_to_overwrite_input(tmp_path: Path) -> None:
+    from opentrace_evidence.conflicts import write_conflict_review
+
+    source = tmp_path / "records.json"
+    source.write_text('{"records": []}', encoding="utf-8")
+    with pytest.raises(ValueError, match="must differ"):
+        write_conflict_review(source, source)
