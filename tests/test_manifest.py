@@ -1,9 +1,14 @@
+import csv
 import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from opentrace_evidence.cli import main
+from opentrace_evidence.csv_export import export_manifest_csv
 from opentrace_evidence.manifest import build_manifest, sha256_file
+from opentrace_evidence.verify import verify_manifest
 
 
 def test_sha256_file_matches_standard_digest(tmp_path: Path) -> None:
@@ -58,9 +63,6 @@ def test_cli_writes_json_manifest(tmp_path: Path, monkeypatch) -> None:
     assert data["files"][0]["path"] == "record.txt"
 
 
-from opentrace_evidence.verify import verify_manifest
-
-
 def test_verify_manifest_detects_modified_added_and_missing_files(tmp_path: Path) -> None:
     root = tmp_path / "evidence"
     root.mkdir()
@@ -68,10 +70,7 @@ def test_verify_manifest_detects_modified_added_and_missing_files(tmp_path: Path
     (root / "change.txt").write_text("before", encoding="utf-8")
     (root / "remove.txt").write_text("will be removed", encoding="utf-8")
     manifest_path = tmp_path / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(build_manifest(root)),
-        encoding="utf-8",
-    )
+    manifest_path.write_text(json.dumps(build_manifest(root)), encoding="utf-8")
 
     (root / "change.txt").write_text("after", encoding="utf-8")
     (root / "remove.txt").unlink()
@@ -91,9 +90,46 @@ def test_verify_manifest_rejects_invalid_manifest(tmp_path: Path) -> None:
     manifest_path = tmp_path / "invalid.json"
     manifest_path.write_text('{"not_files": []}', encoding="utf-8")
 
-    try:
+    with pytest.raises(ValueError, match="files"):
         verify_manifest(root, manifest_path)
-    except ValueError as exc:
-        assert "files" in str(exc)
-    else:
-        raise AssertionError("Expected invalid manifest to raise ValueError")
+
+
+def test_export_manifest_csv_is_spreadsheet_friendly(tmp_path: Path) -> None:
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (root / "record.txt").write_text("hello", encoding="utf-8")
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(build_manifest(root)), encoding="utf-8")
+    output = tmp_path / "reports" / "manifest.csv"
+
+    assert export_manifest_csv(manifest_path, output) == 1
+    with output.open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+
+    assert rows[0]["path"] == "record.txt"
+    assert len(rows[0]["sha256"]) == 64
+    assert rows[0]["status"] == "ok"
+
+
+def test_export_manifest_csv_refuses_to_overwrite_manifest(tmp_path: Path) -> None:
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text('{"files": []}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="must differ"):
+        export_manifest_csv(manifest_path, manifest_path)
+
+
+def test_cli_exports_csv(tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (root / "record.txt").write_text("hello", encoding="utf-8")
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(build_manifest(root)), encoding="utf-8")
+    output = tmp_path / "manifest.csv"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["opentrace-evidence", "export-csv", str(manifest_path), "--output", str(output)],
+    )
+    assert main() == 0
+    assert "record.txt" in output.read_text(encoding="utf-8-sig")
