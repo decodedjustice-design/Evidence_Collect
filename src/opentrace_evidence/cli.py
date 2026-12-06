@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from .csv_export import export_manifest_csv
+from .conflicts import write_conflict_review
 from .extract import extract_document
 from .manifest import build_manifest
 from .timeline import write_timeline
@@ -88,6 +89,19 @@ def main() -> int:
         help="JSON output path (default: evidence-timeline.json)",
     )
 
+    conflicts_parser = subparsers.add_parser(
+        "review-conflicts", help="find source-linked statement pairs for human review"
+    )
+    conflicts_parser.add_argument(
+        "records", type=Path, help="JSON file containing a 'records' list"
+    )
+    conflicts_parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("conflict-review.json"),
+        help="JSON output path (default: conflict-review.json)",
+    )
+
     args = parser.parse_args()
     try:
         if args.command == "manifest":
@@ -111,6 +125,12 @@ def main() -> int:
             count = export_manifest_csv(args.manifest, args.output)
             print(f"CSV written: {args.output.expanduser().resolve()}")
             print(f"Rows: {count}")
+            return 0
+
+        if args.command == "review-conflicts":
+            report = write_conflict_review(args.records, args.output)
+            print(f"Review report written: {args.output.expanduser().resolve()}")
+            print(f"Candidate pairs: {report['candidate_count']}")
             return 0
 
         if args.command == "timeline":
