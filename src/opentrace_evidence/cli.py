@@ -8,12 +8,13 @@ import sys
 from pathlib import Path
 
 from .manifest import build_manifest
+from .verify import verify_manifest
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="opentrace-evidence",
-        description="Create a local JSON inventory with SHA-256 file hashes.",
+        description="Create and verify local SHA-256 file inventories.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -28,27 +29,65 @@ def main() -> int:
         help="JSON output path (default: evidence-manifest.json)",
     )
 
+    verify_parser = subparsers.add_parser(
+        "verify", help="compare a folder with a saved manifest"
+    )
+    verify_parser.add_argument("folder", type=Path, help="folder to verify")
+    verify_parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path("evidence-manifest.json"),
+        help="previously generated JSON manifest",
+    )
+    verify_parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="optional path to save the verification report as JSON",
+    )
+
     args = parser.parse_args()
     try:
-        output = args.output.expanduser().resolve()
-        inventory = build_manifest(args.folder, exclude={output})
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(
-            json.dumps(inventory, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
+        if args.command == "manifest":
+            output = args.output.expanduser().resolve()
+            inventory = build_manifest(args.folder, exclude={output})
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(
+                json.dumps(inventory, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            summary = inventory["summary"]
+            print(f"Manifest written: {output}")
+            print(
+                f"Files: {summary['file_count']} | "
+                f"Hashed: {summary['hashed_count']} | "
+                f"Errors: {summary['error_count']}"
+            )
+            return 0 if summary["error_count"] == 0 else 1
+
+        report = verify_manifest(args.folder, args.manifest)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+        if args.output:
+            output = args.output.expanduser().resolve()
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered, encoding="utf-8")
+            print(f"Verification report written: {output}")
+        else:
+            print(rendered, end="")
+        summary = report["summary"]
+        print(
+            "Verification summary: "
+            f"unchanged={summary['unchanged']}, "
+            f"modified={summary['modified']}, "
+            f"added={summary['added']}, "
+            f"missing={summary['missing']}, "
+            f"errors={summary['errors']}",
+            file=sys.stderr,
         )
-    except (OSError, ValueError) as exc:
+        return 1 if summary["modified"] or summary["missing"] or summary["errors"] else 0
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-
-    summary = inventory["summary"]
-    print(f"Manifest written: {output}")
-    print(
-        f"Files: {summary['file_count']} | "
-        f"Hashed: {summary['hashed_count']} | "
-        f"Errors: {summary['error_count']}"
-    )
-    return 0
 
 
 if __name__ == "__main__":
