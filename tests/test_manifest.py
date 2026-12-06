@@ -56,3 +56,44 @@ def test_cli_writes_json_manifest(tmp_path: Path, monkeypatch) -> None:
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["summary"]["file_count"] == 1
     assert data["files"][0]["path"] == "record.txt"
+
+
+from opentrace_evidence.verify import verify_manifest
+
+
+def test_verify_manifest_detects_modified_added_and_missing_files(tmp_path: Path) -> None:
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (root / "keep.txt").write_text("same", encoding="utf-8")
+    (root / "change.txt").write_text("before", encoding="utf-8")
+    (root / "remove.txt").write_text("will be removed", encoding="utf-8")
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(build_manifest(root)),
+        encoding="utf-8",
+    )
+
+    (root / "change.txt").write_text("after", encoding="utf-8")
+    (root / "remove.txt").unlink()
+    (root / "new.txt").write_text("new file", encoding="utf-8")
+
+    report = verify_manifest(root, manifest_path)
+    assert report["unchanged"] == ["keep.txt"]
+    assert report["modified"] == ["change.txt"]
+    assert report["added"] == ["new.txt"]
+    assert report["missing"] == ["remove.txt"]
+    assert report["summary"]["errors"] == 0
+
+
+def test_verify_manifest_rejects_invalid_manifest(tmp_path: Path) -> None:
+    root = tmp_path / "evidence"
+    root.mkdir()
+    manifest_path = tmp_path / "invalid.json"
+    manifest_path.write_text('{"not_files": []}', encoding="utf-8")
+
+    try:
+        verify_manifest(root, manifest_path)
+    except ValueError as exc:
+        assert "files" in str(exc)
+    else:
+        raise AssertionError("Expected invalid manifest to raise ValueError")
