@@ -51,17 +51,17 @@ pytest
 
 Create a manifest:
 
-\`\`\`bash
+```bash
 python -m opentrace_evidence manifest ./evidence-folder --output evidence-manifest.json
-\`\`\`
+```
 
 Compare the current folder with the saved manifest:
 
-\`\`\`bash
+```bash
 python -m opentrace_evidence verify ./evidence-folder --manifest evidence-manifest.json
-\`\`\`
+```
 
-The verification report classifies files as unchanged, modified, added, or missing. It returns a nonzero exit code when modifications, missing files, or processing errors are found. Save a report with \`--output verification-report.json\` if desired.
+The verification report classifies files as unchanged, modified, added, or missing. It returns a nonzero exit code when modifications, missing files, or processing errors are found. Save a report with `--output verification-report.json` if desired.
 
 ## Project roadmap
 
