@@ -10,6 +10,7 @@ A local-first, open-source utility for creating traceable inventories of files u
 - Compare a folder against a saved manifest to identify unchanged, modified, added, and missing files.
 - Export manifest records to CSV for spreadsheet review.
 - Extract text from supported files into JSON passages with source references and a SHA-256 hash of the original source file.
+- Sort human-reviewed event records into a source-linked chronology while preserving explicit classifications and date precision.
 
 A matching SHA-256 digest can help detect whether a file has changed relative to a previously recorded digest. It does **not** independently prove authorship, origin, chain of custody, or truthfulness.
 
@@ -85,14 +86,47 @@ opentrace-evidence extract ./document.docx --output extracted.json
 
 Each extraction output identifies the source filename, SHA-256 digest, and source location for each passage (`line:`, `page:`, or `paragraph:`). This initial version does not perform OCR; scanned PDFs may produce no text. Text extraction can be incomplete, so compare it with the original document before relying on it.
 
+Build a source-linked timeline from a human-reviewed JSON event list:
+
+```bash
+opentrace-evidence timeline events.json --output evidence-timeline.json
+```
+
+Each event must include `event_date` (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`), `statement`, `classification`, `source_file`, `source_ref`, and `date_basis`. Supported classifications are `source_statement`, `allegation`, `inference`, `disputed`, and `unknown`. The tool sorts entries chronologically and records date precision. It does not infer dates from document text or decide whether an event happened. For example, `source_statement` means only that the cited source contains the statement—not that the statement has been independently proven.
+
+Example `events.json`:
+
+```json
+{
+  "events": [
+    {
+      "event_date": "2025-03-17",
+      "statement": "The case note records a placement change.",
+      "classification": "source_statement",
+      "source_file": "case-note.txt",
+      "source_ref": "line:42",
+      "date_basis": "Date printed in the cited case note"
+    },
+    {
+      "event_date": "2025-03",
+      "statement": "A person alleges that notice was not received.",
+      "classification": "allegation",
+      "source_file": "declaration.docx",
+      "source_ref": "paragraph:8",
+      "date_basis": "Month identified by the declarant; exact day unknown"
+    }
+  ]
+}
+```
+
 ## Project roadmap
 
 1. **File inventory** — implemented local SHA-256 hashing and metadata manifest.
 2. **Verification** — implemented comparison against a saved manifest.
 3. **CSV export** — implemented spreadsheet-friendly manifest export.
 4. **Source-linked extraction** — initial TXT/MD/LOG/CSV and optional PDF/DOCX support.
-5. **Timeline builder** — events linked to exact source files and page/line/paragraph references.
-6. **Review assistance** — flag possible inconsistencies for human verification; never silently convert AI output into established fact.
+5. **Timeline builder** — implemented sorting of human-reviewed events with explicit source references, date precision, and classifications.
+6. **Review assistance** — future work to flag possible inconsistencies for human verification; never silently convert AI output into established fact.
 
 ## Evidence and accuracy principles
 
