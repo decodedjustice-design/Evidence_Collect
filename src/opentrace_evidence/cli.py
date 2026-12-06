@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from .csv_export import export_manifest_csv
 from .manifest import build_manifest
 from .verify import verify_manifest
 
@@ -46,6 +47,19 @@ def main() -> int:
         help="optional path to save the verification report as JSON",
     )
 
+    export_parser = subparsers.add_parser(
+        "export-csv", help="export a saved JSON manifest to CSV"
+    )
+    export_parser.add_argument(
+        "manifest", type=Path, help="previously generated JSON manifest"
+    )
+    export_parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("evidence-manifest.csv"),
+        help="CSV output path (default: evidence-manifest.csv)",
+    )
+
     args = parser.parse_args()
     try:
         if args.command == "manifest":
@@ -64,6 +78,12 @@ def main() -> int:
                 f"Errors: {summary['error_count']}"
             )
             return 0 if summary["error_count"] == 0 else 1
+
+        if args.command == "export-csv":
+            count = export_manifest_csv(args.manifest, args.output)
+            print(f"CSV written: {args.output.expanduser().resolve()}")
+            print(f"Rows: {count}")
+            return 0
 
         report = verify_manifest(args.folder, args.manifest)
         rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
