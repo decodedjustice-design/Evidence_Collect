@@ -6,7 +6,7 @@ A local-first, open-source utility for creating traceable inventories of files u
 
 ## First capability
 
-The initial command-line tool creates a JSON manifest for files in a folder. For each file, it records:
+The command-line tool creates a JSON manifest for files in a folder and can later compare the folder against that saved manifest. For each file, it records:
 
 - Relative file path
 - File size in bytes
@@ -47,10 +47,26 @@ python -m pip install -e ".[dev]"
 pytest
 ```
 
+## Commands
+
+Create a manifest:
+
+\`\`\`bash
+python -m opentrace_evidence manifest ./evidence-folder --output evidence-manifest.json
+\`\`\`
+
+Compare the current folder with the saved manifest:
+
+\`\`\`bash
+python -m opentrace_evidence verify ./evidence-folder --manifest evidence-manifest.json
+\`\`\`
+
+The verification report classifies files as unchanged, modified, added, or missing. It returns a nonzero exit code when modifications, missing files, or processing errors are found. Save a report with \`--output verification-report.json\` if desired.
+
 ## Project roadmap
 
 1. **File inventory** — local SHA-256 hashing and metadata manifest.
-2. **Verification** — compare a later folder against a saved manifest and report changed, missing, and new files.
+2. **Verification** — implemented initial comparison of current files against a saved manifest.
 3. **Document extraction** — optional text and metadata extraction with explicit source references.
 4. **Timeline builder** — events linked to exact source files and page/line references.
 5. **Review assistance** — flag possible inconsistencies for human verification; never silently convert AI output into established fact.
