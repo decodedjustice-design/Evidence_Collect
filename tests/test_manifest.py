@@ -191,3 +191,118 @@ def test_cli_extract_writes_json(tmp_path: Path, monkeypatch) -> None:
     assert main() == 0
     result = json.loads(output.read_text(encoding="utf-8"))
     assert result["passages"][0]["source_ref"] == "line:1"
+
+
+
+def test_timeline_sorts_events_and_preserves_classifications_and_sources(tmp_path: Path) -> None:
+    from opentrace_evidence.timeline import build_timeline
+
+    source = tmp_path / "events.json"
+    source.write_text(json.dumps({"events": [
+        {
+            "event_date": "2024-03",
+            "statement": "A witness reported a meeting.",
+            "classification": "allegation",
+            "source_file": "interview.txt",
+            "source_ref": "line:14",
+            "date_basis": "Date stated by the witness; not independently verified",
+        },
+        {
+            "event_date": "2024-02-10",
+            "statement": "The record contains an entry.",
+            "classification": "source_statement",
+            "source_file": "log.txt",
+            "source_ref": "line:3",
+            "date_basis": "Timestamp printed in the source record",
+        },
+        {
+            "event_date": "2024",
+            "statement": "Possible relationship between entries.",
+            "classification": "inference",
+            "source_file": "analysis.md",
+            "source_ref": "paragraph:2",
+            "date_basis": "Analyst inference; exact date unknown",
+        },
+    ]}), encoding="utf-8")
+
+    result = build_timeline(source)
+    assert [event["event_date"] for event in result["events"]] == [
+        "2024", "2024-02-10", "2024-03"
+    ]
+    assert result["events"][0]["date_precision"] == "year"
+    assert result["events"][1]["source_ref"] == "line:3"
+    assert result["events"][2]["classification"] == "allegation"
+    assert result["summary"]["event_count"] == 3
+    assert "does not independently establish" in result["classification_note"]
+
+
+def test_timeline_rejects_missing_source_reference(tmp_path: Path) -> None:
+    from opentrace_evidence.timeline import build_timeline
+
+    source = tmp_path / "events.json"
+    source.write_text(json.dumps({"events": [{
+        "event_date": "2024-02-30",
+        "statement": "Entry",
+        "classification": "source_statement",
+        "source_file": "record.txt",
+        "date_basis": "unknown",
+    }]}), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="source_ref"):
+        build_timeline(source)
+
+
+def test_timeline_rejects_invalid_date_and_classification(tmp_path: Path) -> None:
+    from opentrace_evidence.timeline import build_timeline
+
+    source = tmp_path / "events.json"
+    event = {
+        "event_date": "2024-02-30",
+        "statement": "Entry",
+        "classification": "fact",
+        "source_file": "record.txt",
+        "source_ref": "line:1",
+        "date_basis": "unknown",
+    }
+    source.write_text(json.dumps({"events": [event]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid event_date"):
+        build_timeline(source)
+
+    event["event_date"] = "2024-02-20"
+    source.write_text(json.dumps({"events": [event]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="classification"):
+        build_timeline(source)
+
+
+def test_cli_timeline_writes_sorted_report(tmp_path: Path, monkeypatch) -> None:
+    events_path = tmp_path / "events.json"
+    output = tmp_path / "timeline.json"
+    base = {
+        "statement": "A record entry",
+        "classification": "source_statement",
+        "source_file": "record.txt",
+        "source_ref": "line:1",
+        "date_basis": "Date printed in source",
+    }
+    events_path.write_text(json.dumps({"events": [
+        {**base, "event_date": "2025-01"},
+        {**base, "event_date": "2024-12-31"},
+    ]}), encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["opentrace-evidence", "timeline", str(events_path), "--output", str(output)],
+    )
+    assert main() == 0
+    result = json.loads(output.read_text(encoding="utf-8"))
+    assert result["events"][0]["event_date"] == "2024-12-31"
+    assert result["summary"]["event_count"] == 2
+
+
+def test_timeline_refuses_to_overwrite_input(tmp_path: Path) -> None:
+    from opentrace_evidence.timeline import write_timeline
+
+    source = tmp_path / "events.json"
+    source.write_text('{"events": []}', encoding="utf-8")
+    with pytest.raises(ValueError, match="must differ"):
+        write_timeline(source, source)
