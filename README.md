@@ -4,9 +4,9 @@ A local-first, open-source utility for creating traceable inventories of files u
 
 > **Status:** Early prototype. Not a forensic certification tool, legal advice, or proof that a file is authentic or truthful.
 
-## First capability
+## Current capabilities
 
-The command-line tool creates a JSON manifest for files in a folder and can later compare the folder against that saved manifest. For each file, it records:
+The command-line tool creates a JSON manifest for files in a folder, compares the folder against a saved manifest, and exports manifest records to spreadsheet-friendly CSV. For each file, the manifest records:
 
 - Relative file path
 - File size in bytes
@@ -32,10 +32,16 @@ The manifest helps document which bytes were present when the inventory was crea
 
 ## Quick start
 
-From the repository root:
+Install the project from the repository root:
 
 ```bash
-python -m opentrace_evidence manifest ./sample-folder --output manifest.json
+python -m pip install -e .
+```
+
+Create a JSON manifest:
+
+```bash
+opentrace-evidence manifest ./sample-folder --output manifest.json
 ```
 
 The command writes a JSON file containing the inventory and a summary. Use a destination outside the folder being inventoried where practical.
@@ -52,24 +58,33 @@ pytest
 Create a manifest:
 
 ```bash
-python -m opentrace_evidence manifest ./evidence-folder --output evidence-manifest.json
+opentrace-evidence manifest ./evidence-folder --output evidence-manifest.json
 ```
 
 Compare the current folder with the saved manifest:
 
 ```bash
-python -m opentrace_evidence verify ./evidence-folder --manifest evidence-manifest.json
+opentrace-evidence verify ./evidence-folder --manifest evidence-manifest.json
 ```
 
 The verification report classifies files as unchanged, modified, added, or missing. It returns a nonzero exit code when modifications, missing files, or processing errors are found. Save a report with `--output verification-report.json` if desired.
+
+Export a manifest to CSV for spreadsheet review:
+
+```bash
+opentrace-evidence export-csv evidence-manifest.json --output evidence-manifest.csv
+```
+
+The CSV includes each file's path, extension, size, modification timestamp, SHA-256 digest, status, and any recorded error. The exporter refuses to overwrite the source JSON manifest.
 
 ## Project roadmap
 
 1. **File inventory** — local SHA-256 hashing and metadata manifest.
 2. **Verification** — implemented initial comparison of current files against a saved manifest.
-3. **Document extraction** — optional text and metadata extraction with explicit source references.
-4. **Timeline builder** — events linked to exact source files and page/line references.
-5. **Review assistance** — flag possible inconsistencies for human verification; never silently convert AI output into established fact.
+3. **CSV export** — implemented spreadsheet-friendly manifest export.
+4. **Document extraction** — optional text and metadata extraction with explicit source references.
+5. **Timeline builder** — events linked to exact source files and page/line references.
+6. **Review assistance** — flag possible inconsistencies for human verification; never silently convert AI output into established fact.
 
 ## Evidence and accuracy principles
 
