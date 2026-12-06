@@ -10,6 +10,7 @@ from pathlib import Path
 from .csv_export import export_manifest_csv
 from .extract import extract_document
 from .manifest import build_manifest
+from .timeline import write_timeline
 from .verify import verify_manifest
 
 
@@ -74,6 +75,19 @@ def main() -> int:
         help="optional JSON output path (defaults to stdout)",
     )
 
+    timeline_parser = subparsers.add_parser(
+        "timeline", help="sort human-reviewed, source-linked event records"
+    )
+    timeline_parser.add_argument(
+        "events", type=Path, help="JSON file containing an 'events' list"
+    )
+    timeline_parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("evidence-timeline.json"),
+        help="JSON output path (default: evidence-timeline.json)",
+    )
+
     args = parser.parse_args()
     try:
         if args.command == "manifest":
@@ -97,6 +111,12 @@ def main() -> int:
             count = export_manifest_csv(args.manifest, args.output)
             print(f"CSV written: {args.output.expanduser().resolve()}")
             print(f"Rows: {count}")
+            return 0
+
+        if args.command == "timeline":
+            report = write_timeline(args.events, args.output)
+            print(f"Timeline written: {args.output.expanduser().resolve()}")
+            print(f"Events: {report['summary']['event_count']}")
             return 0
 
         if args.command == "extract":
