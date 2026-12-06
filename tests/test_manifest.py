@@ -133,3 +133,61 @@ def test_cli_exports_csv(tmp_path: Path, monkeypatch) -> None:
     )
     assert main() == 0
     assert "record.txt" in output.read_text(encoding="utf-8-sig")
+
+
+
+def test_extract_text_preserves_line_references_and_source_hash(tmp_path: Path) -> None:
+    from opentrace_evidence.extract import extract_document
+
+    source = tmp_path / "notes.txt"
+    source.write_text("First line\n\nSecond line\n", encoding="utf-8")
+    result = extract_document(source)
+
+    assert result["source"]["filename"] == "notes.txt"
+    assert result["source"]["sha256"] == sha256_file(source)
+    assert result["passages"] == [
+        {"source_ref": "line:1", "text": "First line"},
+        {"source_ref": "line:3", "text": "Second line"},
+    ]
+
+
+def test_extract_docx_uses_paragraph_references(tmp_path: Path) -> None:
+    from docx import Document
+    from opentrace_evidence.extract import extract_document
+
+    source = tmp_path / "notes.docx"
+    document = Document()
+    document.add_paragraph("Opening paragraph")
+    document.add_paragraph("")
+    document.add_paragraph("Second paragraph")
+    document.save(source)
+
+    result = extract_document(source)
+    assert result["source"]["file_type"] == "docx"
+    assert result["passages"] == [
+        {"source_ref": "paragraph:1", "text": "Opening paragraph"},
+        {"source_ref": "paragraph:3", "text": "Second paragraph"},
+    ]
+
+
+def test_extract_rejects_unsupported_file_type(tmp_path: Path) -> None:
+    from opentrace_evidence.extract import extract_document
+
+    source = tmp_path / "archive.zip"
+    source.write_bytes(b"not extracted")
+    with pytest.raises(ValueError, match="Supported types"):
+        extract_document(source)
+
+
+def test_cli_extract_writes_json(tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "source.txt"
+    source.write_text("A sourced passage", encoding="utf-8")
+    output = tmp_path / "extracted.json"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["opentrace-evidence", "extract", str(source), "--output", str(output)],
+    )
+    assert main() == 0
+    result = json.loads(output.read_text(encoding="utf-8"))
+    assert result["passages"][0]["source_ref"] == "line:1"
