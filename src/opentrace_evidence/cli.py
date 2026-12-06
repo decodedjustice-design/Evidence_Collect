@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from .csv_export import export_manifest_csv
+from .extract import extract_document
 from .manifest import build_manifest
 from .verify import verify_manifest
 
@@ -15,7 +16,7 @@ from .verify import verify_manifest
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="opentrace-evidence",
-        description="Create and verify local SHA-256 file inventories.",
+        description="Create, verify, and review local evidence inventories.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -60,6 +61,19 @@ def main() -> int:
         help="CSV output path (default: evidence-manifest.csv)",
     )
 
+    extract_parser = subparsers.add_parser(
+        "extract", help="extract source-linked text from a supported document"
+    )
+    extract_parser.add_argument(
+        "file", type=Path, help="TXT, MD, LOG, CSV, PDF, or DOCX file"
+    )
+    extract_parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="optional JSON output path (defaults to stdout)",
+    )
+
     args = parser.parse_args()
     try:
         if args.command == "manifest":
@@ -85,6 +99,19 @@ def main() -> int:
             print(f"Rows: {count}")
             return 0
 
+        if args.command == "extract":
+            result = extract_document(args.file)
+            rendered = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+            if args.output:
+                output = args.output.expanduser().resolve()
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_text(rendered, encoding="utf-8")
+                print(f"Extraction written: {output}")
+                print(f"Passages: {len(result['passages'])}")
+            else:
+                print(rendered, end="")
+            return 0
+
         report = verify_manifest(args.folder, args.manifest)
         rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
         if args.output:
@@ -105,7 +132,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1 if summary["modified"] or summary["missing"] or summary["errors"] else 0
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
