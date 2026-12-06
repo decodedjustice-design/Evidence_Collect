@@ -11,6 +11,7 @@ A local-first, open-source utility for creating traceable inventories of files u
 - Export manifest records to CSV for spreadsheet review.
 - Extract text from supported files into JSON passages with source references and a SHA-256 hash of the original source file.
 - Sort human-reviewed event records into a source-linked chronology while preserving explicit classifications and date precision.
+- Produce human-review candidates for differing source-linked statements that share an explicitly assigned topic.
 
 A matching SHA-256 digest can help detect whether a file has changed relative to a previously recorded digest. It does **not** independently prove authorship, origin, chain of custody, or truthfulness.
 
@@ -114,6 +115,39 @@ Example `events.json`:
       "source_file": "declaration.docx",
       "source_ref": "paragraph:8",
       "date_basis": "Month identified by the declarant; exact day unknown"
+    }
+  ]
+}
+```
+
+Compare source-linked records that you have explicitly assigned to the same topic:
+
+```bash
+opentrace-evidence review-conflicts records.json --output conflict-review.json
+```
+
+Each record must contain a unique `record_id`, a `topic`, a `statement`, a `classification`, a `source_file`, and a `source_ref`. The tool pairs differing statements within each topic and includes both source references. It does not use semantic AI to decide whether statements are contradictory; different wording may describe compatible facts, different time periods, or different scopes. Every result is marked `human_review_required`. Check both original sources in context before drawing conclusions.
+
+Example `records.json`:
+
+```json
+{
+  "records": [
+    {
+      "record_id": "R1",
+      "topic": "notice",
+      "statement": "The case log records that a letter was mailed.",
+      "classification": "source_statement",
+      "source_file": "mail-log.txt",
+      "source_ref": "line:8"
+    },
+    {
+      "record_id": "R2",
+      "topic": "notice",
+      "statement": "The recipient states that no letter arrived.",
+      "classification": "allegation",
+      "source_file": "declaration.docx",
+      "source_ref": "paragraph:4"
     }
   ]
 }
