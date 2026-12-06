@@ -6,50 +6,45 @@ A local-first, open-source utility for creating traceable inventories of files u
 
 ## Current capabilities
 
-The command-line tool creates a JSON manifest for files in a folder, compares the folder against a saved manifest, and exports manifest records to spreadsheet-friendly CSV. For each file, the manifest records:
+- Create a JSON file manifest with relative paths, file sizes, extensions, UTC modification timestamps, SHA-256 digests, and errors.
+- Compare a folder against a saved manifest to identify unchanged, modified, added, and missing files.
+- Export manifest records to CSV for spreadsheet review.
+- Extract text from supported files into JSON passages with source references and a SHA-256 hash of the original source file.
 
-- Relative file path
-- File size in bytes
-- File extension
-- Last-modified timestamp in UTC
-- SHA-256 digest
-- Any read or hashing error encountered
-
-The manifest helps document which bytes were present when the inventory was created. A matching SHA-256 digest can help detect whether a file has changed relative to a previously recorded digest. It does **not** independently prove authorship, origin, chain of custody, or truthfulness.
+A matching SHA-256 digest can help detect whether a file has changed relative to a previously recorded digest. It does **not** independently prove authorship, origin, chain of custody, or truthfulness.
 
 ## Privacy by default
 
-- Processing happens locally on the computer running the tool.
-- No files are uploaded to a server or AI provider.
-- The tool records file metadata and hashes, not document contents.
-- Review the output before sharing it: filenames and directory structure can themselves contain sensitive information.
-- Do not commit private case materials, personal data, credentials, or generated manifests containing sensitive paths to a public repository.
+- Processing happens locally on the computer running the tool; files are not uploaded to a server or AI provider.
+- Inventory manifests contain file metadata and hashes, not document text. The separate `extract` command deliberately writes extracted text into its JSON output.
+- Filenames, directory structures, metadata, and extracted text can contain sensitive information. Review outputs before sharing or committing them.
+- Do not commit private case materials, personal data, credentials, or sensitive generated reports to a public repository.
+- Preserve original files and work from copies. This tool does not provide forensic certification or establish chain of custody.
 
 ## Requirements
 
 - Python 3.10 or newer
-- No third-party runtime dependencies
+- No third-party dependencies for inventory, verification, or CSV export
+- Optional extraction dependencies: `pypdf` for PDF files and `python-docx` for DOCX files
 
 ## Quick start
 
-Install the project from the repository root:
+Install the basic tool from the repository root:
 
 ```bash
 python -m pip install -e .
 ```
 
-Create a JSON manifest:
+For PDF and DOCX extraction, install the optional extraction dependencies:
 
 ```bash
-opentrace-evidence manifest ./sample-folder --output manifest.json
+python -m pip install -e ".[extract]"
 ```
 
-The command writes a JSON file containing the inventory and a summary. Use a destination outside the folder being inventoried where practical.
-
-Run tests:
+For development and tests:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,extract]"
 pytest
 ```
 
@@ -69,21 +64,34 @@ opentrace-evidence verify ./evidence-folder --manifest evidence-manifest.json
 
 The verification report classifies files as unchanged, modified, added, or missing. It returns a nonzero exit code when modifications, missing files, or processing errors are found. Save a report with `--output verification-report.json` if desired.
 
-Export a manifest to CSV for spreadsheet review:
+Export a manifest to CSV:
 
 ```bash
 opentrace-evidence export-csv evidence-manifest.json --output evidence-manifest.csv
 ```
 
-The CSV includes each file's path, extension, size, modification timestamp, SHA-256 digest, status, and any recorded error. The exporter refuses to overwrite the source JSON manifest.
+Extract text with line-level source references from a text file:
+
+```bash
+opentrace-evidence extract ./notes.txt --output extracted.json
+```
+
+Supported text formats are TXT, Markdown, LOG, and CSV. With the optional dependencies installed, PDF pages and DOCX paragraphs are also supported:
+
+```bash
+opentrace-evidence extract ./document.pdf --output extracted.json
+opentrace-evidence extract ./document.docx --output extracted.json
+```
+
+Each extraction output identifies the source filename, SHA-256 digest, and source location for each passage (`line:`, `page:`, or `paragraph:`). This initial version does not perform OCR; scanned PDFs may produce no text. Text extraction can be incomplete, so compare it with the original document before relying on it.
 
 ## Project roadmap
 
-1. **File inventory** — local SHA-256 hashing and metadata manifest.
-2. **Verification** — implemented initial comparison of current files against a saved manifest.
+1. **File inventory** — implemented local SHA-256 hashing and metadata manifest.
+2. **Verification** — implemented comparison against a saved manifest.
 3. **CSV export** — implemented spreadsheet-friendly manifest export.
-4. **Document extraction** — optional text and metadata extraction with explicit source references.
-5. **Timeline builder** — events linked to exact source files and page/line references.
+4. **Source-linked extraction** — initial TXT/MD/LOG/CSV and optional PDF/DOCX support.
+5. **Timeline builder** — events linked to exact source files and page/line/paragraph references.
 6. **Review assistance** — flag possible inconsistencies for human verification; never silently convert AI output into established fact.
 
 ## Evidence and accuracy principles
