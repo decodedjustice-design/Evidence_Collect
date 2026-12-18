@@ -177,7 +177,7 @@ Roadmap status describes repository functionality, not forensic validation or pr
 
 ## Contributing
 
-Bug reports, tests, documentation improvements, and focused feature proposals are welcome. Please do not include real people's sensitive records in issues, pull requests, test fixtures, or screenshots. Use synthetic examples.
+Bug reports, tests, documentation improvements, and focused feature proposals are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, testing, privacy, and pull request guidance. Please do not include real people's sensitive records in issues, pull requests, test fixtures, or screenshots. Use synthetic examples.
 
 ## License
 
