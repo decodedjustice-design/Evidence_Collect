@@ -155,13 +155,17 @@ Example `records.json`:
 
 ## Project roadmap
 
-1. **File inventory** — implemented local SHA-256 hashing and metadata manifest.
-2. **Verification** — implemented comparison against a saved manifest.
+1. **File inventory** — implemented recursive inventory with relative paths, metadata, SHA-256 digests, and recorded read errors.
+2. **Verification** — implemented comparison against a saved manifest, including unchanged, modified, added, missing, and error states.
 3. **CSV export** — implemented spreadsheet-friendly manifest export.
-4. **Source-linked extraction** — initial TXT/MD/LOG/CSV and optional PDF/DOCX support.
-5. **Timeline builder** — implemented sorting of human-reviewed events with explicit source references, date precision, and classifications.
-6. **Review assistance** — future work to flag possible inconsistencies for human verification; never silently convert AI output into established fact.
+4. **Source-linked extraction** — implemented TXT/MD/LOG/CSV extraction and optional PDF/DOCX support, with line, page, or paragraph references.
+5. **Timeline builder** — implemented chronological sorting of human-reviewed events while preserving classifications, source references, and date precision.
+6. **Manifest audit** — implemented review of duplicate hashes, empty files, missing or invalid hashes, read errors, and extension counts.
+7. **Conflict-review candidates** — implemented source-linked pairing of differing statements within an explicitly assigned topic; all candidates require human review.
+8. **Next priorities** — improve input/schema validation, expand edge-case tests, publish reproducible release instructions, and evaluate additional formats only with clear limitations and test fixtures.
 
+Roadmap status describes repository functionality, not forensic validation or proof that a record is authentic. Proposed features should preserve local-first processing and make uncertainty visible.
+ 
 ## Evidence and accuracy principles
 
 - Preserve original files; work from copies.
@@ -173,7 +177,7 @@ Example `records.json`:
 
 ## Contributing
 
-Bug reports, tests, documentation improvements, and focused feature proposals are welcome. Please do not include real people's sensitive records in issues, pull requests, test fixtures, or screenshots. Use synthetic examples.
+Bug reports, tests, documentation improvements, and focused feature proposals are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, testing, privacy, and pull request guidance. Please do not include real people's sensitive records in issues, pull requests, test fixtures, or screenshots. Use synthetic examples.
 
 ## License
 
